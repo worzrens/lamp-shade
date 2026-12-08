@@ -1,16 +1,18 @@
-// E14 triangular shade, printed in parts
+// E14 hexagonal kumiko lantern, printed in parts
 //
-//   base     (x1)  vented connector ring with a groove for the walls; slips over
-//                  the holder thread and is clamped by the existing locking ring
-//   wall     (x3)  identical, printed flat
-//   diffuser (x1)  thin top plate; its barbed tabs click through slots in the
-//                  walls and tie them together
+//   base   (x1)  vented plate with six post sockets; slips over the holder
+//                thread and is clamped by the existing locking ring
+//   post   (x6)  one-piece corner post with a slot on each side, braced at both ends
+//   panel  (x6)  kumiko lattice, paper glued to the inner face, slides down
+//                into the post slots
+//   ring   (x1)  top ring, drops onto the six posts and clicks
+//   top    (x1)  top lattice, snaps into the ring from above
 //
 // LED bulbs only.
 // z = 0 is the seat: the top of the cup rim = bottom of the base.
 
 /* [Output] */
-part = "assembly"; // [assembly, base, wall, diffuser]
+part = "assembly"; // [assembly, base, post, panel, ring, top]
 
 /* [Holder - measured] */
 thread_d   = 26;    // outer diameter of the holder thread
@@ -19,225 +21,310 @@ bulb_d     = 44;    // bulb diameter
 bulb_h     = 60;    // bulb height above the holder
 hole_d     = 29;    // hole in the base for the holder thread
 
-/* [Holder - preview only, estimated] */
-cup_d      = 32;    // cup rim diameter
-lock_d     = 35;    // locking ring diameter
-lock_h     = 8;     // locking ring height
+/* [Frame] */
+frame_in   = 44.4;  // inner apothem of base rim and top ring
+frame_out  = 53.0;  // outer apothem of base and top ring
+base_t     = 3;     // plate under the holder's locking ring
+base_h     = 9;     // total height of the base
+ring_h     = 9;     // total height of the top ring
 
-/* [Shade] */
-height     = 130;
-top_side   = 180;   // outer side length of the top triangle
-bottom_r   = 26.5;  // inner inradius of the triangle at z = 0
-wall       = 0.8;
-corner_gap = 0.1;   // each wall is trimmed by this at the corners
-
-/* [Connector ring] */
-base_t     = 3;
-ring_r     = 28;
+/* [Vents] */
 vents      = 6;
 vent_r_in  = 19.5;
-vent_r_out = 24.5;
+vent_a     = 38.5;  // outer edge of the openings, as a hexagon apothem
 vent_angle = 40;
 
-/* [Wall groove] */
-rail_h     = 8;     // height of the rails beside the groove
-groove_z   = 1.5;   // floor of the groove
-lip        = 1.6;   // rail thickness on each side of the wall
-groove_c   = 0.15;  // gap on each side of the wall
-click_w    = 12;    // length of the click bump in each groove
+/* [Corner posts] */
+post_in    = 46.55;  // inner face, as apothem
+post_out   = 51.45;  // outer face, as apothem
+hub        = 1.0;   // solid part, from the corner to the bottom of a slot
+arm        = 2.5;   // from the corner to the end of each arm
+brace      = 6;     // how far the braces at both ends reach past the arm
+brace_h    = 2;     // straight part of a brace, above base / below ring
+socket_d   = 7;     // how deep a post sits in base and ring
+base_c     = 0.10;  // gap around a post in the base (smaller = tighter)
+ring_c     = 0.20;  // gap around a post in the ring (larger = easier to lift)
+bump       = 0.35;  // click rib on the outer faces of a post end
+mouth      = 0.6;   // lead-in chamfer around each socket
 
-/* [Diffuser] */
-diff_t     = 0.48;  // plate thickness (trial; was 1.0)
-slot_h     = 1.3;   // slot height in the walls, takes plates up to 1.0 mm
-diff_depth = 6;     // underside of the plate, below the top edge
-diff_clear = 0.3;   // gap to the walls
-corner_cut = 15;    // cut off each corner to let heat out (0 = full triangle)
+/* [Panels] */
+panel_r    = 49;    // middle of a panel, as apothem
+panel_t    = 2;
+slot_w     = 2.5;   // panel plus paper plus play
+panel_c    = 0.1;   // gap at the bottom of each slot
+panel_h    = 123;   // panel body, between base and ring
+tongue     = 2;     // tongue into the groove in base and ring
+tongue_w   = 34;
+kumiko_sx  = 0.94;  // horizontal squeeze of the lattice pattern
 
-/* [Diffuser tabs] */
-tabs       = 3;     // tabs and slots per side
-tab_w      = 5;
-tab_pitch  = 9;
-tab_clear  = 0.15;  // slot gap on each side of a tab
-barb       = 0.35;  // barb on each side of a tab, outside the wall
-
-/* [Ledges] */
-notch_w    = 10;
-notch_pos  = 0.25;  // distance from the wall middle, as a fraction of the side
-ledge      = 2;     // support under the diffuser
+/* [Top lattice] */
+top_t      = 2;
+top_c      = 0.2;   // gap around the top lattice
+top_drop   = 1;     // how far it sits below the top of the ring
+nub        = 0.4;   // snap nub above the lattice
 
 // ---------------------------------------------------------------- geometry
-// wall thickness measured horizontally, allowing for the lean
-th    = wall / cos(atan((top_side / (2 * sqrt(3)) - wall - bottom_r) / height));
-top_r = top_side / (2 * sqrt(3)) - th;   // inner inradius at the top
-lean  = atan((top_r - bottom_r) / height);
+side_s   = panel_r * tan(30);               // half a side at the panels
+panel_w2 = side_s - hub - panel_c;          // half panel width
+gap_h    = panel_h + 0.3;                   // between base and ring
+ring_z   = base_h + gap_h;
+post_len = gap_h + 2 * socket_d - 0.3;
+height   = ring_z + ring_h;
 
-// inner inradius at height z
-function r(z) = bottom_r + (top_r - bottom_r) * z / height;
+// hexagon by apothem, flats facing +y and -y
+module hex(a) circle(r = a / cos(30), $fn = 6);
 
-diff_z = height - diff_depth;
-tab_x  = [for (i = [0:tabs - 1]) (i - (tabs - 1) / 2) * tab_pitch];
+// point at apothem r, s along the side from its middle towards the corner on +x
+function P(r, s) = r * [cos(30), sin(30)] + s * [sin(30), -cos(30)];
 
-// equilateral triangle by inradius, one side facing +y
-module tri(inr) {
-    polygon([for (a = [270, 30, 150]) 2 * inr * [cos(a), sin(a)]]);
+// ---------------------------------------------------------------- post
+end_len = arm + brace;            // reach of a post end, from the corner
+end_h   = socket_d + brace_h;     // height of the full-width post end
+
+// cross-section of the corner post on the +x axis, arms reaching `reach`
+module post2d(reach = arm) {
+    for (m = [0, 1]) mirror([0, m])
+        difference() {
+            polygon([P(post_in, side_s - reach), P(post_out, side_s - reach),
+                     P(post_out, post_out * tan(30)), P(post_in, post_in * tan(30))]);
+            for (n = [0, 1]) mirror([0, n])
+                polygon([P(panel_r - slot_w / 2, side_s - reach - 1),
+                         P(panel_r + slot_w / 2, side_s - reach - 1),
+                         P(panel_r + slot_w / 2, side_s - hub),
+                         P(panel_r - slot_w / 2, side_s - hub)]);
+        }
 }
 
-// tapered triangular solid following the walls, grown outwards by `off`
-module taper(off, z0, z1) {
-    translate([0, 0, z0])
-        linear_extrude(z1 - z0, scale = (r(z1) + off) / (r(z0) + off))
-            tri(r(z0) + off);
+// 45 degree braces above a post end: the two lips of each slot carry on
+// from the full-width end and run into the arm
+module braces() {
+    s0 = side_s - end_len;                      // tip of the brace
+    s1 = side_s - arm;                          // end of the arm
+    for (m = [0, 1]) mirror([0, m, 0])
+        // drawing x = along the side, drawing y = height, extrusion = outwards
+        multmatrix([[sin(30), 0, cos(30), 0],
+                    [-cos(30), 0, sin(30), 0],
+                    [0, 1, 0, 0]])
+            for (r = [[post_in, panel_r - slot_w / 2], [panel_r + slot_w / 2, post_out]])
+                translate([0, 0, r[0]])
+                    linear_extrude(r[1] - r[0])
+                        polygon([[s0, end_h - 0.01], [s1 + 0.3, end_h - 0.01],
+                                 [s1 + 0.3, end_h + brace], [s1, end_h + brace],
+                                 [s0, end_h]]);
 }
 
-module shell(inner, outer, z0, z1) {
-    difference() {
-        taper(outer, z0, z1);
-        taper(inner, z0 - 1, z1 + 1);
-    }
+// click ribs on the two outer faces of a post end, centred at height z
+module ribs(z, radius, length) {
+    for (m = [0, 1]) mirror([0, m, 0])
+        translate(concat(P(post_out + bump - 0.8, side_s - end_len / 2), [z]))
+            rotate([0, 0, -60])
+                rotate([0, 90, 0])
+                    cylinder(r = radius, h = length, center = true, $fn = 48);
 }
 
-module arc_slot(r_in, r_out, angle, h) {
-    steps = 12;
-    linear_extrude(h)
-        polygon(concat(
-            [for (i = [0:steps]) let(a = angle * i / steps) r_out * [cos(a), sin(a)]],
-            [for (i = [steps:-1:0]) let(a = angle * i / steps) r_in * [cos(a), sin(a)]]));
+// lower end of a post: full width, then the braces
+module post_end() {
+    // the first 0.4 mm is slightly smaller, to start easily
+    linear_extrude(0.4) offset(delta = -0.25) post2d(end_len);
+    translate([0, 0, 0.4]) linear_extrude(end_h - 0.4) post2d(end_len);
+    braces();
 }
 
-// rounded bar on the +y side: the click bump and its dimple
-module click_bar(radius, length) {
-    translate([0, r(groove_z + 3.5) + th + groove_c + 0.85, groove_z + 3.5])
-        rotate([0, 90, 0])
-            cylinder(r = radius, h = length, center = true, $fn = 32);
+// post as it sits in the lamp, from z = 0 to post_len; both ends are alike
+module post_upright() {
+    post_end();
+    translate([0, 0, post_len]) mirror([0, 0, 1]) post_end();
+    translate([0, 0, end_h - 0.01]) linear_extrude(post_len - 2 * end_h + 0.02) post2d();
+    ribs(socket_d / 2, 0.8, 3);
+    ribs(post_len - socket_d / 2, 0.8, 3);
+}
+
+// socket for a post end, opening upwards, floor at z = 0
+module socket(c, rib_z) {
+    linear_extrude(socket_d + 1) offset(delta = c) post2d(end_len);
+    for (i = [1, 2])
+        translate([0, 0, socket_d - i * mouth / 2])
+            linear_extrude(mouth / 2 + 0.01)
+                offset(delta = c + mouth * (3 - i) / 2) post2d(end_len);
+    ribs(rib_z, 0.85, 3.6);
+}
+
+// groove for the panel tongue on the +y side, floor at z = 0
+module groove() {
+    translate([-tongue_w / 2 - 0.3, panel_r - slot_w / 2, 0])
+        cube([tongue_w + 0.6, slot_w, tongue + 1]);
 }
 
 // ---------------------------------------------------------------- base
+// one vent opening, centred on the +x corner: a wedge ending in a point that
+// follows the outline of the hexagon
+module vent2d() {
+    difference() {
+        intersection() {
+            hex(vent_a);
+            polygon([[0, 0], 100 * [cos(vent_angle / 2), -sin(vent_angle / 2)],
+                             100 * [cos(vent_angle / 2),  sin(vent_angle / 2)]]);
+        }
+        circle(r = vent_r_in, $fn = 120);
+    }
+}
+
 module base() {
     difference() {
-        union() {
-            // connector ring
-            intersection() {
-                cylinder(r = ring_r, h = base_t, $fn = 180);
-                taper(th + lip, 0, base_t);
-            }
-            // rails along the three sides
-            shell(-lip, th + lip, 0, rail_h);
-        }
-        // wall groove
-        shell(-groove_c, th + groove_c, groove_z, rail_h + 1);
-        translate([0, 0, -1])
-            cylinder(d = hole_d, h = base_t + 2, $fn = 120);
-        // turned so that a spoke points at the middle of each wall
+        linear_extrude(base_h) hex(frame_out);
+        translate([0, 0, base_t]) linear_extrude(base_h) hex(frame_in);
+        translate([0, 0, -1]) cylinder(d = hole_d, h = base_t + 2, $fn = 120);
         for (k = [0:vents - 1])
-            rotate(40 + k * 360 / vents)
+            rotate(k * 360 / vents)
                 translate([0, 0, -1])
-                    arc_slot(vent_r_in, vent_r_out, vent_angle, base_t + 2);
+                    linear_extrude(base_t + 2) vent2d();
+        for (k = [0:5]) rotate(k * 60) {
+            translate([0, 0, base_h - socket_d]) socket(base_c, socket_d / 2);
+            translate([0, 0, base_h - tongue - 0.2]) groove();
+        }
     }
-    for (a = [0, 120, 240])
-        rotate(a)
-            intersection() {
-                click_bar(1.2, click_w);
-                taper(th + lip, 0, rail_h);
-            }
 }
 
-// ---------------------------------------------------------------- wall
-// shelf under the diffuser; profile points are [protrusion, z]
-module ledges() {
-    pts = [[-0.4, diff_z - 2.6], [ledge, diff_z - 0.5],
-           [ledge, diff_z], [-0.4, diff_z]];
-    for (s = [-1, 1])
-        translate([s * notch_pos * 2 * sqrt(3) * r(diff_z), 0, 0])
-            rotate([0, 0, 90])
-                rotate([90, 0, 0])
-                    linear_extrude(notch_w, center = true)
-                        polygon([for (p = pts) [r(p[1]) - p[0], p[1]]]);
+// ---------------------------------------------------------------- top lattice
+// outline and openings of the top lattice
+top_outline = [[-34.21,31.54],[-44.42,13.86],[-44.42,-13.86],[-34.21,-31.54],
+               [-10.21,-45.4],[10.21,-45.4],[34.21,-31.54],[44.42,-13.86],
+               [44.42,13.86],[34.21,31.54],[10.21,45.4],[-10.21,45.4]];
+top_holes = [
+    [[26.56,-33.65],[15.86,-39.83],[19.43,-33.65]],
+    [[42.42,-6.18],[38.86,0],[42.42,6.18]],
+    [[-20.18,-32.35],[-28.81,-32.35],[-32.75,-30.08],[-42.42,-13.32],[-42.42,-8.78],[-38.11,-1.3]],
+    [[-15.86,39.83],[-19.43,33.65],[-26.56,33.65]],
+    [[42.42,-8.78],[42.42,-13.32],[32.75,-30.08],[28.81,-32.35],[20.18,-32.35],[38.11,-1.3]],
+    [[18.68,-32.35],[-18.68,-32.35],[-37.35,0],[-18.68,32.35],[18.68,32.35],[37.35,0]],
+    [[-38.11,1.3],[-42.42,8.78],[-42.42,13.32],[-32.75,30.08],[-28.81,32.35],[-20.18,32.35]],
+    [[-9.68,-43.4],[-13.61,-41.13],[-17.93,-33.65],[17.93,-33.65],[13.61,-41.13],[9.68,-43.4]],
+    [[-38.86,0],[-42.42,-6.18],[-42.42,6.18]],
+    [[-15.86,-39.83],[-26.56,-33.65],[-19.43,-33.65]],
+    [[-13.61,41.13],[-9.68,43.4],[9.68,43.4],[13.61,41.13],[17.93,33.65],[-17.93,33.65]],
+    [[15.86,39.83],[26.56,33.65],[19.43,33.65]],
+    [[38.11,1.3],[20.18,32.35],[28.81,32.35],[32.75,30.08],[42.42,13.32],[42.42,8.78]]];
+
+module top_lattice() {
+    linear_extrude(top_t)
+        difference() {
+            polygon(top_outline);
+            for (h = top_holes) polygon(h);
+        }
 }
 
-// one wall in its assembled position, facing +y
-module wall_upright() {
+// ---------------------------------------------------------------- ring
+// seat of the top lattice, measured from the underside of the ring
+seat_z = ring_h - top_drop - top_t;
+
+module ring() {
     difference() {
-        intersection() {
-            union() {
-                shell(0, th, groove_z, height);
-                ledges();
+        linear_extrude(ring_h) hex(frame_out);
+        translate([0, 0, -1]) linear_extrude(ring_h + 2) hex(frame_in);
+        translate([0, 0, seat_z])
+            linear_extrude(ring_h) offset(delta = top_c) polygon(top_outline);
+        for (k = [0:5]) rotate(k * 60) {
+            // sockets and grooves open downwards
+            // (the post stops 0.3 short of the socket floor)
+            translate([0, 0, socket_d]) mirror([0, 0, 1]) socket(ring_c, socket_d / 2 + 0.3);
+            translate([0, 0, tongue + 0.2]) mirror([0, 0, 1]) groove();
+        }
+    }
+    // snap nubs just above the lattice, one per side
+    wall_r = 45.4 + top_c;
+    for (k = [0:5]) rotate(k * 60)
+        translate([0, 0, seat_z + top_t + 0.15])
+            hull() {
+                translate([-5, wall_r, 0]) cube([10, 0.1, 0.7]);
+                translate([-5, wall_r - nub, 0.32]) cube([10, 0.1, 0.06]);
             }
-            // vertical cuts through the corners give mitred edges
-            translate([0, 0, -1])
-                linear_extrude(height + 2)
-                    offset(delta = -corner_gap)
-                        polygon([[0, 0], 400 * [cos(30), sin(30)],
-                                 [0, 400], 400 * [cos(150), sin(150)]]);
+}
+
+// ---------------------------------------------------------------- panel
+// openings of the kumiko pattern: x is squeezed by kumiko_sx when used.
+// One quarter is listed; the others are its mirror images.
+kumiko_quarter = [
+    [[6.55,52.85],[0,52.85],[0,59.5],[6.55,59.5]],
+    [[7.85,52.85],[7.85,59.5],[9.85,59.5],[9.85,52.85]],
+    [[21.32,52.85],[11.15,52.85],[11.15,59.5],[26.37,59.5],[26.37,45.95],[21.32,45.95]],
+    [[20.02,51.55],[20.02,45.95],[11.15,45.95],[11.15,51.55]],
+    [[21.32,42.35],[21.32,44.65],[26.37,44.65],[26.37,42.35]],
+    [[20.02,44.65],[20.02,42.35],[7.85,42.35],[7.85,51.55],[9.85,51.55],[9.85,44.65]],
+    [[26.37,0],[21.32,0],[21.32,41.05],[26.37,41.05]],
+    [[0,51.55],[6.55,51.55],[6.55,41.05],[20.02,41.05],[20.02,0],[0,0]]];
+
+module kumiko_openings() {
+    for (mx = [0, 1], my = [0, 1])
+        mirror([mx, 0]) mirror([0, my])
+            for (h = kumiko_quarter)
+                // grown by a hair so the mirrored halves merge
+                offset(delta = 0.01) polygon([for (p = h) [p[0] * kumiko_sx, p[1]]]);
+}
+
+// flat panel, centred; print as is, glue the paper to the upper face
+module panel() {
+    linear_extrude(panel_t)
+        difference() {
+            union() {
+                square([2 * panel_w2, panel_h], center = true);
+                for (m = [0, 1]) mirror([0, m])
+                    polygon([[-tongue_w / 2, panel_h / 2 - 0.1],
+                             [-tongue_w / 2, panel_h / 2 + tongue - 0.7],
+                             [-tongue_w / 2 + 0.7, panel_h / 2 + tongue],
+                             [tongue_w / 2 - 0.7, panel_h / 2 + tongue],
+                             [tongue_w / 2, panel_h / 2 + tongue - 0.7],
+                             [tongue_w / 2, panel_h / 2 - 0.1]]);
+            }
+            kumiko_openings();
         }
-        for (x = tab_x)
-            translate([x - tab_w / 2 - tab_clear, r(diff_z) - 2, diff_z - 0.1])
-                cube([tab_w + 2 * tab_clear, th + 4, slot_h]);
-        click_bar(1.25, click_w + 1);   // 0.25 deep dimple in the thin wall
-    }
 }
 
-// the same wall lying on its outer face, ready to print
-module wall_flat() {
-    rotate([lean - 90, 0, 0])
-        translate([0, -(r(0) + th), 0])
-            wall_upright();
-}
-
-// ---------------------------------------------------------------- diffuser
-module tab(x) {
-    out = r(diff_z) + th + 0.25;          // just outside the wall
-    h = tab_w / 2;
-    translate([x, 0])
-        polygon([[-h, r(diff_z) - 2], [-h, out], [-h - barb, out],
-                 [-h + 0.5, out + 0.9], [h - 0.5, out + 0.9],
-                 [h + barb, out], [h, out], [h, r(diff_z) - 2]]);
-}
-
-module diffuser() {
-    inr = r(diff_z) - diff_clear;
-    linear_extrude(diff_t) {
-        intersection() {
-            tri(inr);
-            if (corner_cut > 0)
-                rotate(180) tri(2 * inr - corner_cut * cos(30));
-        }
-        for (a = [0, 120, 240], x = tab_x)
-            rotate(a) tab(x);
-    }
+// panel in its place on the +y side
+module panel_upright() {
+    translate([0, panel_r + panel_t / 2, base_h + 0.1 + panel_h / 2])
+        rotate([90, 0, 0])
+            panel();
 }
 
 // ---------------------------------------------------------------- preview
 module holder_ghost() {
     color("dimgray") {
-        translate([0, 0, -30]) cylinder(d = cup_d, h = 30, $fn = 64);
+        translate([0, 0, -30]) cylinder(d = 32, h = 30, $fn = 64);
         cylinder(d = thread_d, h = thread_len, $fn = 64);
-        translate([0, 0, base_t]) cylinder(d = lock_d, h = lock_h, $fn = 32);
     }
-    color("ivory") translate([0, 0, thread_len]) {
+    color("khaki") translate([0, 0, thread_len]) {
         cylinder(d1 = 24, d2 = bulb_d, h = bulb_h - bulb_d / 2, $fn = 64);
         translate([0, 0, bulb_h - bulb_d / 2]) sphere(d = bulb_d, $fn = 64);
     }
 }
 
-// exploded view: one wall pulled off, diffuser lifted
-module assembly() {
-    color("steelblue") base();
-    color("gainsboro") for (a = [0, 120]) rotate(a) wall_upright();
-    color("gainsboro") rotate(240) translate([0, 45, 25]) wall_upright();
-    color("orange") translate([0, 0, height + 30]) diffuser();
+wood  = [0.43, 0.29, 0.20];
+light = [0.72, 0.55, 0.37];
+
+// lift_* pull parts apart for the exploded view
+module assembly(lift_panel = 60, lift_ring = 55, lift_top = 25) {
+    color(wood) base();
+    color(wood) for (k = [0:5]) rotate(k * 60)
+        translate([0, 0, base_h - socket_d]) post_upright();
+    color(light) for (k = [0:5]) rotate(k * 60)
+        translate([0, 0, k == 1 ? lift_panel : 0]) panel_upright();
+    color(wood) translate([0, 0, ring_z + lift_ring]) ring();
+    color(light) translate([0, 0, ring_z + seat_z + lift_ring + lift_top]) top_lattice();
     holder_ghost();
 }
 
 if (part == "base") base();
-else if (part == "wall") wall_flat();
-else if (part == "diffuser") diffuser();
+else if (part == "post") translate([-panel_r / cos(30), 0, 0]) post_upright();
+else if (part == "panel") panel();
+else if (part == "ring") translate([0, 0, ring_h]) rotate([180, 0, 0]) ring();  // top face down
+else if (part == "top") top_lattice();
 else if (part == "assembly") assembly();
 
 // ---------------------------------------------------------------- checks
-assert(diff_z - 2.6 > thread_len + bulb_h, "diffuser hits the bulb");
-assert(diff_z + slot_h + 2.5 <= height, "too little wall above the slots");
-assert(diff_t < slot_h, "diffuser is thicker than the wall slots");
-assert(lean < 40, "walls lean too far");
-assert(r(0) - lip > vent_r_out, "groove rails cover the vents");
-assert(vent_r_in > lock_d / 2 && vent_r_in > cup_d / 2,
-       "vents are covered by the locking ring or cup");
+assert(ring_z + seat_z > thread_len + bulb_h + 10, "top lattice is too close to the bulb");
+assert(post_in - ring_c - frame_in >= 1.2, "socket wall too thin on the inside");
+assert(frame_out - post_out - ring_c >= 1.2, "socket wall too thin on the outside");
+assert(tongue_w / 2 + 0.3 < side_s - end_len - 0.8, "panel groove runs into the sockets");
+assert(26.37 * kumiko_sx < panel_w2 - 1.5, "panel side frame too narrow");
+assert(base_h - socket_d >= 1.5 && ring_h - socket_d >= 1.5, "socket floor too thin");
+assert(vent_a < frame_in - 4, "vents reach too close to the rim");

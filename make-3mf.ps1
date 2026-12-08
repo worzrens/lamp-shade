@@ -1,4 +1,4 @@
-# Builds lamp-shade.3mf: an OrcaSlicer project with one part per plate.
+# Builds lamp-shade.3mf: an OrcaSlicer project with the parts grouped on three plates.
 # Printer, process and filament settings are copied from your OrcaSlicer presets.
 param(
     [string]$Printer  = 'Bambu Lab P1S',
@@ -14,22 +14,32 @@ Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem, 
 $bed = 256.0                       # P1S plate size
 $stride = $bed * 1.2               # OrcaSlicer spacing between plates
 
-# part name, plate title, per-object settings
+# per-part print settings
+$frame = @{ wall_loops = '4'; enable_support = '0' }
 $solid = @{ sparse_infill_density = '100%'; sparse_infill_pattern = 'zig-zag'; enable_support = '0' }
-# 0.48 mm diffuser = 0.2 first layer + one 0.28 layer
-$thin = $solid + @{ layer_height = '0.28' }
-$plates = @(
-    @{ part = 'base';     title = 'Base';     set = @{ wall_loops = '4'; enable_support = '0' } }
-    @{ part = 'wall';     title = 'Wall 1';   set = $solid }
-    @{ part = 'wall';     title = 'Wall 2';   set = $solid }
-    @{ part = 'wall';     title = 'Wall 3';   set = $solid }
-    @{ part = 'diffuser'; title = 'Diffuser'; set = $thin }
+$tall  = $solid + @{ brim_type = 'outer_only'; brim_width = '5' }
+
+# plate titles; every item has its part, name, centre on the plate and turn
+$plates = 'Frame (dark)', 'Posts (dark)', 'Lattice (light)'
+$layout = @(
+    @{ plate = 0; part = 'base'; name = 'Base';     x = 128; y = 71;  set = $frame }
+    @{ plate = 0; part = 'ring'; name = 'Top ring'; x = 128; y = 185; set = $frame }
+    foreach ($i in 0..5) {
+        @{ plate = 1; part = 'post'; name = "Post $($i + 1)"; set = $tall
+           x = 98 + 30 * ($i % 3); y = 108 + 40 * [Math]::Floor($i / 3) }
+    }
+    foreach ($i in 0..3) {
+        @{ plate = 2; part = 'panel'; name = "Panel $($i + 1)"; x = 43.25 + 56.5 * $i; y = 182; set = $solid }
+    }
+    @{ plate = 2; part = 'panel'; name = 'Panel 5'; x = 88;  y = 89; turn = $true; set = $solid }
+    @{ plate = 2; part = 'panel'; name = 'Panel 6'; x = 88;  y = 33; turn = $true; set = $solid }
+    @{ plate = 2; part = 'top';   name = 'Top lattice'; x = 200; y = 62; set = $solid }
 )
 
 # ------------------------------------------------------------------ meshes
 if (-not $SkipRender) {
     New-Item -ItemType Directory -Force "$PSScriptRoot\stl" | Out-Null
-    foreach ($p in 'base', 'wall', 'diffuser') {
+    foreach ($p in 'base', 'post', 'panel', 'ring', 'top') {
         Write-Host "rendering $p"
         $a = "-o `"$PSScriptRoot\stl\$p.stl`" -D `"part=\`"$p\`"`" `"$PSScriptRoot\lamp-shade.scad`""
         $run = Start-Process $OpenScad -ArgumentList $a -Wait -PassThru -NoNewWindow `
@@ -105,31 +115,37 @@ $config['filament_colour'] = @('#FFFFFF')
 $config['curr_bed_type'] = 'High Temp Plate'
 
 # ------------------------------------------------------------------ project
-$cols = 3                                   # OrcaSlicer grid for 5 plates
+$cols = 2                                   # OrcaSlicer grid for 3 plates
 $mesh = @{}
-$objects = ''; $items = ''; $settings = ''; $plateXml = ''
-for ($i = 0; $i -lt $plates.Count; $i++) {
-    $pl = $plates[$i]; $id = $i + 1
-    if (-not $mesh[$pl.part]) { $mesh[$pl.part] = Read-Mesh "$PSScriptRoot\stl\$($pl.part).stl" }
-    $m = $mesh[$pl.part]
+$objects = ''; $items = ''; $settings = ''
+$members = @('') * $plates.Count
+for ($i = 0; $i -lt $layout.Count; $i++) {
+    $it = $layout[$i]; $id = $i + 1
+    if (-not $mesh[$it.part]) { $mesh[$it.part] = Read-Mesh "$PSScriptRoot\stl\$($it.part).stl" }
+    $m = $mesh[$it.part]
 
-    $px = ($bed / 2 + ($i % $cols) * $stride).ToString($inv)
-    $py = ($bed / 2 - [Math]::Floor($i / $cols) * $stride).ToString($inv)
+    $px = ($it.x + ($it.plate % $cols) * $stride).ToString($inv)
+    $py = ($it.y - [Math]::Floor($it.plate / $cols) * $stride).ToString($inv)
     $pz = ($m.height / 2).ToString($inv)
+    $rot = if ($it.turn) { '0 1 0 -1 0 0 0 0 1' } else { '1 0 0 0 1 0 0 0 1' }
 
     $objects += "<object id=`"$id`" type=`"model`">$($m.xml)</object>"
-    $items += "<item objectid=`"$id`" transform=`"1 0 0 0 1 0 0 0 1 $px $py $pz`" printable=`"1`"/>"
+    $items += "<item objectid=`"$id`" transform=`"$rot $px $py $pz`" printable=`"1`"/>"
 
-    $settings += "<object id=`"$id`"><metadata key=`"name`" value=`"$($pl.title)`"/>" +
+    $settings += "<object id=`"$id`"><metadata key=`"name`" value=`"$($it.name)`"/>" +
                  "<metadata key=`"extruder`" value=`"1`"/>"
-    foreach ($k in $pl.set.Keys) { $settings += "<metadata key=`"$k`" value=`"$($pl.set[$k])`"/>" }
-    $settings += "<part id=`"$id`" subtype=`"normal_part`"><metadata key=`"name`" value=`"$($pl.title)`"/></part></object>"
+    foreach ($k in $it.set.Keys) { $settings += "<metadata key=`"$k`" value=`"$($it.set[$k])`"/>" }
+    $settings += "<part id=`"$id`" subtype=`"normal_part`"><metadata key=`"name`" value=`"$($it.name)`"/></part></object>"
 
-    $plateXml += "<plate><metadata key=`"plater_id`" value=`"$id`"/>" +
-                 "<metadata key=`"plater_name`" value=`"$($pl.title)`"/>" +
-                 "<metadata key=`"locked`" value=`"false`"/><model_instance>" +
-                 "<metadata key=`"object_id`" value=`"$id`"/><metadata key=`"instance_id`" value=`"0`"/>" +
-                 "<metadata key=`"identify_id`" value=`"$(100 + $id)`"/></model_instance></plate>"
+    $members[$it.plate] += "<model_instance><metadata key=`"object_id`" value=`"$id`"/>" +
+                 "<metadata key=`"instance_id`" value=`"0`"/>" +
+                 "<metadata key=`"identify_id`" value=`"$(100 + $id)`"/></model_instance>"
+}
+$plateXml = ''
+for ($p = 0; $p -lt $plates.Count; $p++) {
+    $plateXml += "<plate><metadata key=`"plater_id`" value=`"$($p + 1)`"/>" +
+                 "<metadata key=`"plater_name`" value=`"$($plates[$p])`"/>" +
+                 "<metadata key=`"locked`" value=`"false`"/>$($members[$p])</plate>"
 }
 
 $head = '<?xml version="1.0" encoding="UTF-8"?>'
